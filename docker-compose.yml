@@ -1,0 +1,106 @@
+services:
+
+  postgres:
+
+    image: postgres:16
+
+    container_name: seatflow-postgres
+
+    environment:
+      POSTGRES_DB: seatflow
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: password
+
+    ports:
+      - "5432:5432"
+
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+
+  redis:
+
+    image: redis:7
+
+    container_name: seatflow-redis
+
+    ports:
+      - "6379:6379"
+
+  zookeeper:
+
+    image: confluentinc/cp-zookeeper:7.6.0
+
+    container_name: seatflow-zookeeper
+
+    environment:
+      ZOOKEEPER_CLIENT_PORT: 2181
+
+    ports:
+      - "2181:2181"
+
+  kafka:
+
+    image: confluentinc/cp-kafka:7.6.0
+
+    container_name: seatflow-kafka
+
+    depends_on:
+      - zookeeper
+
+    ports:
+      - "9092:9092"
+
+    environment:
+
+      KAFKA_BROKER_ID: 1
+
+      KAFKA_ZOOKEEPER_CONNECT: zookeeper:2181
+
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:9092
+
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+
+  backend:
+
+    build: ./backend
+
+    container_name: seatflow-backend
+
+    ports:
+      - "8080:8080"
+
+    depends_on:
+      - postgres
+      - redis
+      - kafka
+
+    environment:
+      SPRING_DATA_REDIS_HOST: redis
+      SPRING_DATA_REDIS_PORT: 6379
+
+  notification-service:
+
+    build: ./notification-service
+
+    container_name: seatflow-notification
+
+    ports:
+      - "8081:8081"
+
+    depends_on:
+      - kafka
+
+  frontend:
+
+    build: ./frontend
+
+    container_name: seatflow-frontend
+
+    ports:
+      - "5173:5173"
+
+    depends_on:
+      - backend
+
+volumes:
+  postgres_data:
